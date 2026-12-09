@@ -54,13 +54,13 @@ export function roles(...allowed: Role[]) {
 }
 
 export function errorHandler(error: unknown, _req: Request, res: Response, _next: NextFunction) {
-  console.error(error);
   if (error instanceof ZodError) {
     return res.status(400).json({ success: false, error: 'Validation failed', details: error.flatten() });
   }
   const code = (error as { code?: string }).code;
   const status = (error as { status?: number; statusCode?: number }).status || (error as { statusCode?: number }).statusCode
-    || ((error as Error).name === 'MulterError' ? 400 : code === 'ER_DUP_ENTRY' ? 409 : code === 'ER_NO_REFERENCED_ROW_2' ? 400 : 500);
+    || (code === 'LIMIT_FILE_SIZE' ? 413 : (error as Error).name === 'MulterError' ? 400 : code === 'ER_DUP_ENTRY' ? 409 : code === 'ER_NO_REFERENCED_ROW_2' ? 400 : 500);
   const message = status >= 500 ? 'An unexpected server error occurred' : (error as Error).message;
+  if (status >= 500) console.error(error);
   return res.status(status).json({ success: false, error: message });
 }

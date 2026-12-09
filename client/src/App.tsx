@@ -11,6 +11,7 @@ import { useAuth } from './auth';
 import type { Category, Comment, Post, User } from './types';
 
 const dateLabel = (value?: string | null) => value ? new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Just now';
+const timestampLabel = (value?: string | null) => value ? new Date(value).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Just now';
 const readingTime = (content?: string, minutes?: number) => `${minutes || Math.max(1, Math.ceil((content || '').trim().split(/\s+/).length / 220))} min read`;
 const initials = (name = 'B') => name.slice(0, 1).toUpperCase();
 
@@ -73,21 +74,27 @@ function Footer() {
 
 function HomePage() {
   const [posts, setPosts] = useState<Post[]>([]);
+  const [trending, setTrending] = useState<Post[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
+  const [tag, setTag] = useState(() => new URLSearchParams(window.location.search).get('tag') || '');
   const [sort, setSort] = useState('latest');
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  useEffect(() => { void api<Category[]>('/categories').then(setCategories).catch(() => setCategories([])); }, []);
+  useEffect(() => {
+    void api<Category[]>('/categories').then(setCategories).catch(() => setCategories([]));
+    void api<{ posts: Post[] }>('/posts?sort=popular&limit=3').then((result) => setTrending(result.posts)).catch(() => setTrending([]));
+  }, []);
   useEffect(() => {
     setLoading(true); setError('');
     const params = new URLSearchParams({ page: String(page), limit: '9', sort });
     if (search) params.set('search', search);
     if (category) params.set('category', category);
+    if (tag) params.set('tag', tag);
     api<{ posts: Post[]; pagination: { total: number } }>(`/posts?${params}`)
       .then((result) => { setPosts(result.posts); setTotal(result.pagination.total); })
       .catch((cause: Error) => setError(cause.message))
@@ -121,11 +128,13 @@ function HomePage() {
       <div className="category-row" id="topics">
         <button className={!category ? 'topic-chip active' : 'topic-chip'} onClick={() => filterCategory('')}>Everything</button>
         {categories.map((item) => <button key={item.id} className={category === String(item.id) ? 'topic-chip active' : 'topic-chip'} onClick={() => filterCategory(String(item.id))}>{item.name}</button>)}
+        {tag && <button className="topic-chip active tag-filter-chip" onClick={() => { setTag(''); setPage(1); }}>#{tag} <X size={12} /> Clear tag</button>}
       </div>
       {error && <div className="alert alert-error">{error}</div>}
       {loading ? <div className="post-grid">{[1, 2, 3].map((n) => <div className="skeleton-card" key={n}><div className="skeleton skeleton-image" /><div className="skeleton skeleton-line" /><div className="skeleton skeleton-line short" /></div>)}</div>
         : posts.length ? <>
           {featured && page === 1 && !search && !category && <FeaturedPost post={featured} />}
+          {trending.length > 0 && page === 1 && !search && !category && !tag && <section className="trending-section"><div className="trending-title"><span className="section-kicker">READER FAVORITES</span><h2>Trending <em>right now.</em></h2></div><div className="trending-list">{trending.map((post, index) => <Link className="trending-item" to={`/post/${post.slug}`} key={post.id}><span className="trending-rank">0{index + 1}</span><span className="trending-copy"><b>{post.title}</b><small>{post.author_name} <i>·</i> {post.category || 'Stories'}</small></span><ArrowUpRight size={15} /></Link>)}</div></section>}
           <div className="grid-label"><span>{search ? `RESULTS FOR “${search}”` : category ? 'TOPIC STORIES' : 'THE LATEST'} <i>({total})</i></span><span>SCROLL, DISCOVER, REPEAT</span></div>
           <div className="post-grid">{posts.slice(featured && page === 1 && !search && !category ? 1 : 0).map((post) => <PostCard post={post} key={post.id} />)}</div>
           <div className="pagination">
@@ -210,7 +219,7 @@ function PostPage() {
     </header>
     <div className="article-cover"><Cover post={post} large /></div>
     <div className="article-layout"><article className="article-content"><ReactMarkdown>{post.content || ''}</ReactMarkdown>
-      {Array.isArray(post.tags) && post.tags.length > 0 && <div className="article-tags">{post.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div>}
+      {Array.isArray(post.tags) && post.tags.length > 0 && <div className="article-tags">{post.tags.map((tag) => <Link to={`/?tag=${encodeURIComponent(tag)}`} key={tag}>#{tag}</Link>)}</div>}
       <div className="article-end"><span>—</span><p>Thanks for reading. Keep exploring.</p></div>
     </article>
       <aside className="article-sidebar"><div className="sidebar-card"><span className="section-kicker">ABOUT THE AUTHOR</span><Link to={`/profile/${post.author_id}`} className="author-profile"><span className="avatar avatar-large">{post.author_avatar ? <img src={imageUrl(post.author_avatar)} /> : initials(post.author_name)}</span><b>{post.author_name}</b></Link><p>{post.author_bio || 'Curious mind, lifelong learner, and collector of good stories.'}</p><Link className="text-link" to={`/profile/${post.author_id}`}>More from this author <ArrowRight size={14} /></Link></div>
@@ -241,7 +250,7 @@ function CommentList({ comments, postId, user, replying, setReplying, reply, set
   };
   return <div className={depth ? 'comment-children' : 'comment-list'}>{children.map((item) => <div className="comment-item" key={item.id}>
     <span className="avatar avatar-small">{item.avatar_url ? <img src={imageUrl(item.avatar_url)} /> : initials(item.username)}</span><div className="comment-main">
-      <div className="comment-meta"><b>{item.username}</b><span>{dateLabel(item.created_at)}</span><button className="comment-more" aria-label="Report comment" onClick={() => {
+      <div className="comment-meta"><b>{item.username}</b><span>{timestampLabel(item.created_at)}</span><button className="comment-more" aria-label="Report comment" onClick={() => {
         if (!user) { setMessage('Sign in to report a comment.'); return; }
         const reason = window.prompt('Why are you reporting this comment?'); if (reason) void api(`/comments/${item.id}/report`, { method: 'POST', body: JSON.stringify({ reason }) }).then(() => setMessage('Report sent to moderation.')).catch((e: Error) => setMessage(e.message));
       }}>Report</button></div>
@@ -328,15 +337,17 @@ function EditorPage() {
     }).catch((e: Error) => setError(e.message));
   }, [id]);
   const change = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }));
-  const save = async (status = form.status) => {
+  const save = async (status: string) => {
     setBusy(true); setError('');
     const payload = { title: form.title, description: form.description, content: form.content, cover_image: form.cover_image || null, category_id: form.category_id ? Number(form.category_id) : null, status, tags: form.tags.split(',').map((t) => t.trim()).filter(Boolean) };
     try {
       if (id) {
         const result = await api<{ slug: string }>(`/posts/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+        setForm((current) => ({ ...current, status }));
         if (status === 'published') navigate(`/post/${result.slug}`);
       } else {
         const result = await api<{ id: number; slug: string }>('/posts', { method: 'POST', body: JSON.stringify(payload) });
+        setForm((current) => ({ ...current, status }));
         if (status === 'published') navigate(`/post/${result.slug}`);
         else navigate(`/write/${result.id}`, { replace: true });
       }
@@ -350,7 +361,7 @@ function EditorPage() {
     try { const result = await api<{ url: string }>('/users/upload', { method: 'POST', body: data }); change('cover_image', result.url); }
     catch (e) { setError((e as Error).message); }
   };
-  return <main className="editor-page"><div className="editor-toolbar"><Link to="/" className="back-link"><ArrowLeft size={15} /> Exit editor</Link><span className="draft-indicator"><i /> {form.status === 'draft' ? 'Draft' : form.status}</span><div className="editor-tools"><button className="button button-outline button-small" onClick={() => setPreview(!preview)}>{preview ? 'Edit' : 'Preview'}</button><button className="button button-dark button-small" disabled={busy || !form.title || !form.content} onClick={() => void save()}>{busy ? 'Saving…' : 'Save draft'}</button><button className="button button-green button-small" disabled={busy || !form.title || !form.content} onClick={() => void save('published')}>Publish <ArrowUpRight size={14} /></button></div></div>
+  return <main className="editor-page">      <div className="editor-toolbar"><Link to="/" className="back-link"><ArrowLeft size={15} /> Exit editor</Link><span className="draft-indicator"><i /> {form.status === 'draft' ? 'Draft' : form.status}</span><div className="editor-tools">{id && form.status !== 'archived' && <button className="button button-outline button-small" disabled={busy} onClick={() => void save('archived')}>Archive</button>}<button className="button button-outline button-small" onClick={() => setPreview(!preview)}>{preview ? 'Edit' : 'Preview'}</button><button className="button button-dark button-small" disabled={busy || !form.title || !form.content} onClick={() => void save('draft')}>{busy ? 'Saving…' : 'Save draft'}</button><button className="button button-green button-small" disabled={busy || !form.title || !form.content} onClick={() => void save('published')}>Publish <ArrowUpRight size={14} /></button></div></div>
     <div className="editor-layout"><section className="editor-main">{error && <div className={error.includes('saved') ? 'alert alert-success' : 'alert alert-error'}>{error}</div>}
       {preview ? <div className="editor-preview"><span className="section-kicker">PREVIEW</span><h1>{form.title || 'Untitled story'}</h1><p>{form.description}</p><ReactMarkdown>{form.content || '*Your story preview will appear here.*'}</ReactMarkdown></div> : <>
         <input className="editor-title" value={form.title} onChange={(e) => change('title', e.target.value)} placeholder="Your story title…" maxLength={180} />
@@ -400,6 +411,7 @@ function SettingsPage() {
 }
 
 function AdminPage() {
+  const { user: currentUser } = useAuth();
   const [dashboard, setDashboard] = useState<Record<string, number> | null>(null);
   const [users, setUsers] = useState<Array<User & { is_active: number; post_count: number }>>([]);
   const [tab, setTab] = useState('overview');
@@ -415,6 +427,10 @@ function AdminPage() {
     try { await api(`/admin/users/${person.id}`, { method: 'PUT', body: JSON.stringify({ role }) }); await load(); }
     catch (e) { setError((e as Error).message); }
   };
+  const updateActive = async (person: User & { is_active: number }) => {
+    try { await api(`/admin/users/${person.id}`, { method: 'PUT', body: JSON.stringify({ is_active: !person.is_active }) }); await load(); }
+    catch (e) { setError((e as Error).message); }
+  };
   const statCards = [
     ['Total members', dashboard?.total_users, UserRound], ['All stories', dashboard?.total_posts, FileText],
     ['Published', dashboard?.published_posts, Check], ['In drafts', dashboard?.draft_posts, Bookmark],
@@ -422,12 +438,13 @@ function AdminPage() {
   ] as const;
   return <main className="admin-page"><div className="admin-heading"><div><span className="section-kicker">BLOGSPHERE CONTROL ROOM</span><h1>Good morning, <em>editor.</em></h1><p>A clear view of what's happening in your community.</p></div><span className="admin-badge"><Shield size={14} /> ADMIN</span></div>
     {error && <div className="alert alert-error">{error}</div>}
-    <div className="admin-tabs">{['overview', 'members', 'posts', 'categories', 'moderation'].map((name) => <button key={name} className={tab === name ? 'active' : ''} onClick={() => setTab(name)}>{name}</button>)}</div>
+    <div className="admin-tabs">{['overview', 'members', 'posts', 'categories', 'moderation', 'activity'].map((name) => <button key={name} className={tab === name ? 'active' : ''} onClick={() => setTab(name)}>{name}</button>)}</div>
     {tab === 'overview' && <><div className="stats-grid">{statCards.map(([title, amount, Icon]) => <div className="admin-stat" key={title}><span className="stat-icon"><Icon size={17} /></span><b>{amount ?? '—'}</b><small>{title}</small></div>)}</div><div className="admin-callout"><span className="callout-graphic"><Sparkles /></span><div><span className="section-kicker">KEEP THE SPHERE SPINNING</span><h2>Great communities start with <em>good stories.</em></h2><p>Check in with your writers, surface thoughtful ideas, and keep the conversation kind.</p></div><button className="button button-dark" onClick={() => setTab('members')}>Manage members <ArrowRight size={15} /></button></div></>}
-    {tab === 'members' && <div className="admin-table-wrap"><div className="table-heading"><div><h2>Members</h2><p>Manage access and writing permissions.</p></div><span>{users.length} accounts</span></div><table><thead><tr><th>Member</th><th>Email</th><th>Stories</th><th>Role</th><th>Status</th></tr></thead><tbody>{users.map((person) => <tr key={person.id}><td><Link to={`/profile/${person.id}`} className="table-person"><span className="avatar avatar-tiny">{initials(person.username)}</span>{person.username}</Link></td><td>{person.email}</td><td>{person.post_count}</td><td><select value={person.role} onChange={(e) => void updateRole(person, e.target.value)}><option value="reader">Reader</option><option value="author">Author</option><option value="admin">Admin</option></select></td><td><span className={person.is_active ? 'status-pill' : 'status-pill inactive'}>{person.is_active ? 'Active' : 'Inactive'}</span></td></tr>)}</tbody></table></div>}
+    {tab === 'members' && <div className="admin-table-wrap"><div className="table-heading"><div><h2>Members</h2><p>Manage access and writing permissions.</p></div><span>{users.length} accounts</span></div><table><thead><tr><th>Member</th><th>Email</th><th>Stories</th><th>Role</th><th>Status</th><th>Access</th></tr></thead><tbody>{users.map((person) => <tr key={person.id}><td><Link to={`/profile/${person.id}`} className="table-person"><span className="avatar avatar-tiny">{initials(person.username)}</span>{person.username}</Link></td><td>{person.email}</td><td>{person.post_count}</td><td><select value={person.role} onChange={(e) => void updateRole(person, e.target.value)}><option value="reader">Reader</option><option value="author">Author</option><option value="admin">Admin</option></select></td><td><span className={person.is_active ? 'status-pill' : 'status-pill inactive'}>{person.is_active ? 'Active' : 'Inactive'}</span></td><td><button className="user-access-button" disabled={person.id === currentUser?.id} onClick={() => void updateActive(person)}>{person.is_active ? 'Deactivate' : 'Reactivate'}</button></td></tr>)}</tbody></table></div>}
     {tab === 'posts' && <AdminPosts />}
     {tab === 'categories' && <CategoryManager />}
     {tab === 'moderation' && <ModerationPanel />}
+    {tab === 'activity' && <ActivityPanel />}
   </main>;
 }
 
@@ -453,6 +470,16 @@ function AdminPosts() {
   };
   return <div className="admin-table-wrap"><div className="table-heading"><div><h2>All stories</h2><p>Review and manage posts across the community.</p></div><span>{posts.length} recent posts</span></div>{error && <div className="alert alert-error">{error}</div>}
     <div className="admin-post-list">{posts.map((post) => <div className="admin-post-row" key={post.id}><div><Link to={`/post/${post.slug}`} className="admin-post-title">{post.title}</Link><span>{post.author_name} · {post.category || 'Uncategorized'} · {dateLabel(post.updated_at)}</span></div><span className={`status-pill status-${post.status}`}>{post.status}</span><div className="admin-post-actions"><Link to={`/write/${post.id}`}>Edit</Link><button onClick={() => void remove(post)}>Delete</button></div></div>)}</div>
+  </div>;
+}
+
+function ActivityPanel() {
+  const [events, setEvents] = useState<Array<{ type: string; id: number; description: string; created_at: string; username: string }>>([]);
+  const [error, setError] = useState('');
+  useEffect(() => { void api<typeof events>('/admin/activity').then(setEvents).catch((e: Error) => setError(e.message)); }, []);
+  return <div className="admin-table-wrap"><div className="table-heading"><div><h2>Platform activity</h2><p>Recent writing and conversations across BlogSphere.</p></div><span>Latest {events.length}</span></div>{error && <div className="alert alert-error">{error}</div>}
+    {events.map((event) => <div className="activity-row" key={`${event.type}-${event.id}`}><span className="activity-icon">{event.type === 'post' ? <FileText size={15} /> : <MessageCircle size={15} />}</span><div><b>{event.username}</b> {event.type === 'post' ? 'published a story' : 'joined a conversation'}<p>{event.description}</p></div><time>{timestampLabel(event.created_at)}</time></div>)}
+    {!events.length && !error && <div className="moderation-empty">No activity to show yet.</div>}
   </div>;
 }
 

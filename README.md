@@ -116,4 +116,8 @@ npm run typecheck
 npm run build
 ```
 
-An API/database integration test needs a running XAMPP MySQL instance and a database imported from `database.sql`. The schema is designed for repeatable initial import (`CREATE TABLE IF NOT EXISTS`, seeded categories use `INSERT IGNORE`); no existing database rows are cleared.
+## Testing report
+
+Verified locally against XAMPP MySQL: API/database health, default-reader registration, author promotion, reader post denial, draft visibility, publishing and feed search, author post deletion, profile updates, category create/update/delete, comment creation/editing/nested replies, reporting and moderation, admin dashboard statistics, cookie-based login/logout, malformed-ID rejection, and image upload acceptance/rejection. `npm run typecheck`, `npm run build`, and production dependency audits also pass.
+
+Password reset email delivery requires SMTP credentials and was not verified without an SMTP server. Test users and uploaded test files were removed after the checks. The schema is designed for repeatable initial import (`CREATE TABLE IF NOT EXISTS`, seeded categories use `INSERT IGNORE`); no existing database rows are cleared.

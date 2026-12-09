@@ -17,12 +17,15 @@ const postSchema = z.object({
 });
 
 router.get('/', optionalAuth, asyncRoute(async (req, res) => {
-  const page = Math.max(1, Number(req.query.page) || 1);
-  const limit = Math.min(24, Math.max(1, Number(req.query.limit) || 9));
+  const parsedPage = Number(req.query.page);
+  const parsedLimit = Number(req.query.limit);
+  const page = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? Math.min(parsedPage, 1000000) : 1;
+  const limit = Number.isSafeInteger(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 24) : 9;
   const offset = (page - 1) * limit;
   const search = String(req.query.search || '').trim().slice(0, 100);
-  const category = Number(req.query.category) || null;
-  const tag = String(req.query.tag || '').trim();
+  const parsedCategory = Number(req.query.category);
+  const category = Number.isSafeInteger(parsedCategory) && parsedCategory > 0 ? parsedCategory : null;
+  const tag = String(req.query.tag || '').trim().slice(0, 40);
   const sort = req.query.sort === 'popular' ? 'p.view_count DESC, p.published_at DESC' : 'p.published_at DESC';
   const where = ['p.status = ?'];
   const params: (string | number | null)[] = ['published'];
@@ -137,10 +140,9 @@ router.post('/:id/like', authenticate, asyncRoute(async (req, res) => {
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
-    const [found] = await connection.execute('SELECT id FROM likes WHERE user_id=? AND post_id=?', [req.user!.id, req.params.id]);
-    let liked = false;
-    if ((found as unknown[]).length) await connection.execute('DELETE FROM likes WHERE user_id=? AND post_id=?', [req.user!.id, req.params.id]);
-    else { await connection.execute('INSERT INTO likes (user_id,post_id) VALUES (?,?)', [req.user!.id, req.params.id]); liked = true; }
+    const [insert] = await connection.execute('INSERT IGNORE INTO likes (user_id,post_id) VALUES (?,?)', [req.user!.id, req.params.id]);
+    const liked = (insert as { affectedRows: number }).affectedRows === 1;
+    if (!liked) await connection.execute('DELETE FROM likes WHERE user_id=? AND post_id=?', [req.user!.id, req.params.id]);
     const [count] = await connection.execute('SELECT COUNT(*) AS total FROM likes WHERE post_id=?', [req.params.id]);
     await connection.commit();
     return ok(res, { liked, count: (count as Array<{ total: number }>)[0].total });

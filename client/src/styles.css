@@ -100,6 +100,18 @@ h1 em,h2 em,h3 em,.hero h1 em{font-weight:400;color:#527b5a}
 .byline small{color:var(--muted);font-size:10px}
 .featured-arrow{margin-left:auto;border:1px solid var(--line);width:35px;height:35px;border-radius:50%;display:grid;place-items:center;color:var(--green);transition:all .2s}
 .featured-post:hover .featured-arrow{background:#315b44;color:white}
+.tag-filter-chip{display:inline-flex;align-items:center;gap:5px}
+.trending-section{display:grid;grid-template-columns:.75fr 1.25fr;gap:25px;padding:24px 0 34px;border-bottom:1px solid var(--line);margin-bottom:34px}
+.trending-title h2{font:400 25px "DM Serif Display",serif;margin:8px 0}
+.trending-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.trending-item{display:flex;align-items:center;gap:9px;padding:12px 10px;border:1px solid var(--line);background:var(--surface);min-width:0;color:var(--muted)}
+.trending-item:hover{border-color:#9caf96;color:var(--green)}
+.trending-item>svg{flex:0 0 auto}
+.trending-rank{font:22px "DM Serif Display",serif;color:#6b896c}
+.trending-copy{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.trending-copy b{font:13px/1.3 "DM Serif Display",serif;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.trending-copy small{font-size:8px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trending-copy i{font-style:normal;padding:0 3px}
 .grid-label{display:flex;justify-content:space-between;align-items:center;color:#537257;letter-spacing:1.3px;font-weight:700;margin-bottom:16px}
 .grid-label i{font-style:normal;color:var(--muted);letter-spacing:0;font-weight:400}
 .grid-label>span:last-child{font-size:8px;color:#969a90}
@@ -184,6 +196,8 @@ h1 em,h2 em,h3 em,.hero h1 em{font-weight:400;color:#527b5a}
 .sidebar-stats span{display:flex;align-items:center;gap:7px}
 .article-tags{display:flex;gap:8px;flex-wrap:wrap;margin:40px 0}
 .article-tags span{font:11px "DM Sans",sans-serif;color:#54735a;background:var(--soft);padding:7px 10px;border-radius:20px}
+.article-tags a{font:11px "DM Sans",sans-serif;color:#54735a;background:var(--soft);padding:7px 10px;border-radius:20px;text-decoration:none}
+.article-tags a:hover{background:#dce7cf}
 .article-end{text-align:center;border-top:1px solid var(--line);padding-top:25px;margin-top:40px;color:var(--muted);font:13px "DM Sans",sans-serif}
 .article-end>span{font:24px Georgia,serif;color:#729070}
 .comments-section{max-width:760px;margin:0 auto;border-top:1px solid var(--line);padding-top:35px}
@@ -319,6 +333,8 @@ td select{border:1px solid var(--line);padding:5px;background:var(--surface);col
 .table-person{display:flex;align-items:center;gap:8px;font-weight:600}
 .status-pill{background:#e8f1e3;color:#4e7650;padding:4px 7px;font-size:9px}
 .status-pill.inactive{background:#f4e5e2;color:#8c594d}
+.user-access-button{border:0;background:transparent;color:#5a795e;font-size:10px;cursor:pointer}
+.user-access-button:disabled{opacity:.4;cursor:not-allowed}
 .category-create{display:flex;gap:8px;margin-bottom:13px}
 .category-create input{flex:1;min-width:140px;border:1px solid var(--line);padding:0 10px;background:var(--surface);color:var(--ink);font-size:11px}
 .category-admin-row{display:flex;align-items:center;gap:12px;padding:12px 4px;border-top:1px solid var(--line);font-size:11px}
@@ -343,6 +359,11 @@ td select{border:1px solid var(--line);padding:5px;background:var(--surface);col
 .report-card small{font-size:9px;color:var(--muted)}
 .report-actions{display:flex;gap:7px}
 .moderation-empty{display:flex;gap:10px;align-items:center;padding:23px;color:#5e805f;font-size:11px}
+.activity-row{display:flex;align-items:flex-start;gap:11px;padding:14px 0;border-top:1px solid var(--line);font-size:10px}
+.activity-icon{color:#5d7d60;padding:6px;background:var(--soft);border-radius:50%;display:grid;place-items:center}
+.activity-row>div{flex:1;line-height:1.55}.activity-row>div>b{color:var(--ink)}
+.activity-row p{margin:3px 0 0;color:var(--muted)}
+.activity-row time{font-size:9px;color:var(--muted);white-space:nowrap}
 .all-comments-title{font:400 19px "DM Serif Display",serif;margin:25px 0 7px}
 .moderation-row>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .moderation-row>button{color:#59775c}
@@ -361,6 +382,7 @@ td select{border:1px solid var(--line);padding:5px;background:var(--surface);col
   .content-section{padding:38px 20px 60px}.section-heading{align-items:flex-start;flex-direction:column}.section-heading h2{font-size:30px}.feed-controls{width:100%}.search-field{flex:1}.search-field input{width:100%}
   .featured-post{grid-template-columns:1fr}.featured-post .cover{height:225px;min-height:225px}.cover-large .cover-art{min-height:225px}.cover-large .cover-art b{font-size:130px}
   .featured-copy{padding:23px}.featured-copy h3{font-size:29px}.post-grid{grid-template-columns:1fr 1fr;gap:12px}.post-card .cover{height:150px;min-height:150px}.card-body{padding:13px}.card-body h3{font-size:18px}.card-body>p{font-size:10px}.card-footer{font-size:9px}.read-time{font-size:8px}
+  .trending-section{grid-template-columns:1fr;gap:12px}.trending-title h2{font-size:23px}.trending-list{grid-template-columns:1fr}.trending-item{padding:9px}
   .grid-label>span:last-child{display:none}.newsletter{align-items:flex-start;flex-wrap:wrap;padding:20px;margin-top:42px}.newsletter-icon{display:none}.newsletter>div:nth-child(2){flex:1}.newsletter .button{margin-left:0}.footer-inner{padding:20px;flex-wrap:wrap}.footer-copy{margin-left:auto}
   .article-page{padding:23px 20px 60px}.article-header{margin:45px auto 23px}.article-header h1{font-size:42px}.article-deck{font-size:14px}.article-cover{height:260px}.article-layout{display:block;margin:35px auto}.article-sidebar{position:static;margin-top:32px}.article-content{font-size:17px}.comments-section{padding-top:25px}.comment-guideline{display:none}
   .auth-page{padding:30px 20px;display:block;min-height:auto}.auth-art{display:none}.auth-card{padding:15px 0}.auth-card>.back-link{margin-bottom:30px}.auth-card h1{font-size:44px}.simple-form-page .auth-card{padding:26px}
